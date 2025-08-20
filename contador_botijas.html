@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Contador de Botijas — Cabral Tech</title>
+  <style>
+    :root{font-family:Inter,system-ui,Arial;--accent:#1f7ed0;}
+    body{margin:0;padding:20px;background:#f5f7fb;color:#111}
+    header{margin-bottom:18px}
+    h1{margin:0;font-size:20px}
+    p{margin:0;color:#444;font-size:13px}
+    .grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:20px}
+    .card{background:#fff;padding:14px;border-radius:8px;box-shadow:0 6px 18px rgba(12,20,30,0.06);display:flex;flex-direction:column;align-items:center}
+    .label{font-weight:700;margin-bottom:8px;color:#333}
+    .value{font-size:40px;font-weight:700;margin:6px 0}
+    .controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center}
+    button{padding:8px 12px;border-radius:8px;border:1px solid rgba(0,0,0,0.06);background:linear-gradient(#fff,#f7f9fc);cursor:pointer}
+    .big{font-size:18px;padding:12px 18px}
+    input[type=number]{width:90px;padding:8px;border-radius:8px;border:1px solid #ddd}
+    footer{margin-top:16px;display:flex;gap:8px;flex-wrap:wrap}
+    .small{font-size:13px;padding:8px 10px}
+    .danger{background:#fff0f0;border-color:#f2b0b0}
+    .muted{color:#666;font-size:13px;margin-top:8px;text-align:center}
+    @media(max-width:720px){.grid{grid-template-columns:1fr;}}
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Contador de Botijas</h1>
+    <p>Controle de CHEIAS, VAZIAS e cálculo automático empilhado (×4).</p>
+  </header>
+
+  <!-- Cheias e Vazias -->
+  <div class="grid">
+    <div class="card">
+      <div class="label">BOTIJAS CHEIAS</div>
+      <div class="value" id="cheias-value">0</div>
+      <div class="controls">
+        <button id="cheias-decr">-1</button>
+        <button id="cheias-incr">+1</button>
+        <button id="cheias-add10">+10</button>
+        <input type="number" id="cheias-input" min="0" placeholder="Qtd">
+        <button id="cheias-set">Inserir</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="label">BOTIJAS VAZIAS</div>
+      <div class="value" id="vazias-value">0</div>
+      <div class="controls">
+        <button id="vazias-decr">-1</button>
+        <button id="vazias-incr">+1</button>
+        <button id="vazias-add10">+10</button>
+        <input type="number" id="vazias-input" min="0" placeholder="Qtd">
+        <button id="vazias-set">Inserir</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Cálculo Automático -->
+  <div class="card">
+    <div class="label">Cálculo Automático (Empilhadas em 4)</div>
+    <div class="controls">
+      <label>Colunas:</label>
+      <input type="number" id="colunas" min="0" placeholder="Ex: 5">
+      <label>Fileiras:</label>
+      <input type="number" id="fileiras" min="0" placeholder="Ex: 5">
+    </div>
+    <div class="value" id="calc-value">0</div>
+    <div class="controls">
+      <button id="add-calc-cheias">Adicionar às Cheias</button>
+      <button id="add-calc-vazias">Adicionar às Vazias</button>
+    </div>
+    <div class="muted">Resultado = colunas × fileiras × 4</div>
+  </div>
+
+  <footer>
+    <button class="big" id="save-snapshot">Salvar registro</button>
+    <button class="big danger" id="clear-all">Limpar tudo</button>
+  </footer>
+
+  <div class="muted" id="status">Último registro: —</div>
+
+<script>
+  const KEY_CHEIAS = 'botijas_cheias';
+  const KEY_VAZIAS = 'botijas_vazias';
+  const KEY_HISTORY = 'botijas_history';
+
+  const el = id => document.getElementById(id);
+  const cheiasValueEl = el('cheias-value');
+  const vaziasValueEl = el('vazias-value');
+  const calcValueEl = el('calc-value');
+  const statusEl = el('status');
+
+  function readInt(key){ return parseInt(localStorage.getItem(key) || '0', 10); }
+  function saveInt(key, val){ localStorage.setItem(key, String(val)); }
+
+  let cheias = readInt(KEY_CHEIAS);
+  let vazias = readInt(KEY_VAZIAS);
+  let history = JSON.parse(localStorage.getItem(KEY_HISTORY) || '[]');
+
+  function render(){
+    cheiasValueEl.textContent = cheias;
+    vaziasValueEl.textContent = vazias;
+    statusEl.textContent = history.length ? 'Último registro: ' + history[history.length-1].time : 'Nenhum registro salvo.';
+  }
+
+  function change(type, delta){
+    if(type==='cheias'){ cheias = Math.max(0, cheias+delta); saveInt(KEY_CHEIAS,cheias); }
+    else { vazias = Math.max(0, vazias+delta); saveInt(KEY_VAZIAS,vazias); }
+    render();
+  }
+
+  function setFromInput(type, inputId){
+    const v = parseInt(el(inputId).value,10);
+    if(isNaN(v)||v<0) return alert('Número inválido');
+    if(type==='cheias'){ cheias=v; saveInt(KEY_CHEIAS,cheias); }
+    else { vazias=v; saveInt(KEY_VAZIAS,vazias); }
+    el(inputId).value='';
+    render();
+  }
+
+  // ENTER para confirmar inserção
+  ['cheias-input','vazias-input'].forEach(id=>{
+    el(id).addEventListener('keypress',e=>{
+      if(e.key==='Enter'){
+        if(id==='cheias-input') setFromInput('cheias',id);
+        else setFromInput('vazias',id);
+      }
+    });
+  });
+
+  function saveSnapshot(){
+    const record={time:new Date().toLocaleString(),cheias,vazias};
+    history.push(record);
+    if(history.length>10) history=history.slice(-10); // mantém últimos 10
+    localStorage.setItem(KEY_HISTORY,JSON.stringify(history));
+    render();
+    alert('Registro salvo: '+record.time);
+  }
+
+  function clearAll(){
+    if(!confirm('Deseja zerar TUDO (cheias, vazias, cálculo e histórico)?')) return;
+    cheias=0; vazias=0; history=[];
+    localStorage.removeItem(KEY_CHEIAS);
+    localStorage.removeItem(KEY_VAZIAS);
+    localStorage.removeItem(KEY_HISTORY);
+    el('colunas').value=''; el('fileiras').value=''; calcValueEl.textContent='0';
+    render();
+  }
+
+  // Cálculo automático
+  function atualizarCalculo(){
+    const col=parseInt(el('colunas').value,10);
+    const fil=parseInt(el('fileiras').value,10);
+    if(isNaN(col)||isNaN(fil)||col<0||fil<0){ calcValueEl.textContent=0; return; }
+    const total=col*fil*4;
+    calcValueEl.textContent=total;
+  }
+  el('colunas').addEventListener('input',atualizarCalculo);
+  el('fileiras').addEventListener('input',atualizarCalculo);
+
+  el('add-calc-cheias').addEventListener('click',()=>{
+    cheias+=parseInt(calcValueEl.textContent,10);
+    saveInt(KEY_CHEIAS,cheias);
+    render();
+  });
+  el('add-calc-vazias').addEventListener('click',()=>{
+    vazias+=parseInt(calcValueEl.textContent,10);
+    saveInt(KEY_VAZIAS,vazias);
+    render();
+  });
+
+  // Botões
+  el('cheias-incr').addEventListener('click',()=>change('cheias',1));
+  el('cheias-decr').addEventListener('click',()=>change('cheias',-1));
+  el('cheias-add10').addEventListener('click',()=>change('cheias',10));
+  el('cheias-set').addEventListener('click',()=>setFromInput('cheias','cheias-input'));
+
+  el('vazias-incr').addEventListener('click',()=>change('vazias',1));
+  el('vazias-decr').addEventListener('click',()=>change('vazias',-1));
+  el('vazias-add10').addEventListener('click',()=>change('vazias',10));
+  el('vazias-set').addEventListener('click',()=>setFromInput('vazias','vazias-input'));
+
+  el('save-snapshot').addEventListener('click',saveSnapshot);
+  el('clear-all').addEventListener('click',clearAll);
+
+  render();
+</script>
+</body>
+</html>
